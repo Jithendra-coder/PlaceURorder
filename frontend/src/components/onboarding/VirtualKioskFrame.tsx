@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { kioskFitScale } from "@/lib/kiosk-fit";
 import type { KioskScreenOrientation } from "@/lib/types";
 
 const VIRTUAL_SCREENS = {
@@ -28,12 +29,12 @@ export function VirtualKioskFrame({
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-    const resize = () => setScale(Math.min(frame.clientWidth / screen.width, frame.clientHeight / screen.height));
+    const resize = () => setScale(kioskFitScale({ width: frame.clientWidth, height: frame.clientHeight }, screen));
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(frame);
     return () => observer.disconnect();
-  }, [screen.height, screen.width]);
+  }, [screen]);
 
   return (
     <div
