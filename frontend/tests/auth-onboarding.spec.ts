@@ -347,6 +347,30 @@ test("completed setup Test Kiosk redirects to the dashboard-native test dialog",
   await expect(page.getByText("Test saved kiosk draft", { exact: true })).toBeVisible();
 });
 
+test("publish-page Test Kiosk shows a visible, scaled kiosk frame", async ({ page }) => {
+  // Regression: the test frame once collapsed to zero height, so the kiosk was blank even though the dialog opened.
+  const business = {
+    id: "business-1", name: "Test Cafe", slug: "test-cafe", type: "cafe", brand_color: "#2563eb", kiosk_layout_id: "side-navigation",
+    welcome_screen: { enabled: true, heading: "Welcome", supporting_text: "", instruction_text: "", start_button_text: "Start", text_position: "middle", touch_anywhere_to_start: false, show_business_logo: true },
+    tax_percent: 0, currency_symbol: "₹", order_modes: ["dine_in"], idle_timeout_seconds: 60, order_reset_seconds: 5,
+  };
+  await mockBusinessBootstrap(page, { onboarding_completed: true, next_route: "/dashboard" }, business);
+  await page.route("**/api/businesses/business-1/administration/locations", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ locations: [] }) }));
+  await page.route("**/api/businesses/business-1/products**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ products: [] }) }));
+  await page.route("**/api/businesses/business-1/categories", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ categories: [] }) }));
+  await page.route("**/api/businesses/business-1/combos", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ combos: [] }) }));
+  await page.route("**/api/businesses/business-1/setup", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ setup: { revision: 0 }, status: { businessComplete: true, menuComplete: false, kioskSettingsComplete: true, welcomeScreenComplete: true, previewComplete: false, successfulTestComplete: false, publishable: false, published: false, testStale: false }, requirements: [], changeSummary: [], unpublishedChanges: 0 }) }));
+  await page.route("**/api/businesses/business-1/setup/test-sessions", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ session: { id: "session-1", business_id: "business-1", token: "test-token", expires_at: new Date(Date.now() + 60_000).toISOString() } }) }));
+  await page.route("**/api/kiosk/test/session/exchange", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ session: { id: "session-1", business_id: "business-1", expires_at: new Date(Date.now() + 60_000).toISOString() } }) }));
+  await page.goto("/dashboard/kiosk-experience/publish?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.getByText("Test saved kiosk draft", { exact: true })).toBeVisible();
+  const frame = page.locator(".mt-virtual-kiosk-frame--test");
+  await expect(frame).toBeVisible();
+  const screen = await frame.locator(".mt-virtual-kiosk-frame__screen").boundingBox();
+  expect(screen?.width ?? 0).toBeGreaterThan(100);
+  expect(screen?.height ?? 0).toBeGreaterThan(100);
+});
+
 test("a completed owner can open and refresh Preview Kiosk directly", async ({ page }) => {
   const business = {
     id: "business-1", name: "Test Cafe", slug: "test-cafe", type: "cafe", brand_color: "#2563eb", kiosk_layout_id: "side-navigation",
