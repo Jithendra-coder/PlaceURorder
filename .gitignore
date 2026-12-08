@@ -40,3 +40,14 @@ supabase/.temp/
 Thumbs.db
 .idea/
 .vscode/
+
+# AI assistant and agent files (kept locally in extra-files/, not in the repo)
+extra-files/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.claude/
+.cursor/
+.codex/
+.windsurf/
+.aider*

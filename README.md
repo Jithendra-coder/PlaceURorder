@@ -1,266 +1,142 @@
 # PlaceURorder
 
-[![Frontend quality checks](https://github.com/Jithendra-coder/PlaceURorder/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/Jithendra-coder/PlaceURorder/actions/workflows/quality.yml)
+[![Quality checks](https://github.com/Jithendra-coder/PlaceURorder/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/Jithendra-coder/PlaceURorder/actions/workflows/quality.yml)
 
-> A modern, responsive self-service kiosk, counter point-of-sale (POS), kitchen display system (KDS), and merchant administration platform built with **Next.js 16 (React 19)** and **FastAPI (PostgreSQL)**.
+PlaceURorder is a restaurant ordering platform: a self-service kiosk, a counter point of sale, a kitchen display and a
+merchant dashboard, built with Next.js and FastAPI on PostgreSQL.
 
-**Live demo:** [tasty-bug-app.vercel.app](https://tasty-bug-app.vercel.app) opens the signed-in dashboard of **Tasty Bug**, a demo burger restaurant with 30 days of sample orders, menu items with artwork, reports and order analysis. The data is fictional and lives in a separate demo database.
+**Live demo:** [tasty-bug-app.vercel.app](https://tasty-bug-app.vercel.app) opens the dashboard of Tasty Bug, a
+fictional burger restaurant with 30 days of sample orders. The demo runs on its own database.
 
----
+## Features
 
-## Overview
+**Kiosk**
+- Three layouts: side navigation, top navigation and category-first grid.
+- Brand colours, logo, welcome screen, banners and promotions set from the dashboard.
+- Dine-in and takeaway, with table selection and customer details.
+- Payment by UPI QR, Stripe, Razorpay or at the counter, followed by an order status screen.
 
-PlaceURorder is a restaurant ordering and operations platform for self-service kiosks, counter POS, kitchen displays, and merchant administration.
+**Counter and kitchen**
+- Cashier ordering that sends orders straight to the kitchen display, with a local queue that survives a lost connection.
+- Kitchen queue from new to in preparation, ready and completed, with timers and alerts for new orders.
 
-### Key Capabilities
+**Devices**
+- Kiosks, counters and kitchen screens are paired with one-time codes and can be locked or disabled remotely.
 
-- **Interactive Self-Service Kiosk**:
-  - Three distinct layout themes: **Side Navigation**, **Top Navigation**, and **Category-First Grid**.
-  - Dynamic customization: Brand colors, logo, welcome screens, banner imagery, and promotional carousels.
-  - Dine-in and Takeaway flows with table selection and customer details.
-  - Multi-method checkout: Dynamic QR payments (UPI/Paytm), Stripe, Razorpay, or Pay at Counter.
-  - Live order tracking screen with real-time status transitions.
+**Dashboard**
+- Menu: categories, products, modifiers, combos, prices and dietary tags.
+- Availability: mark items out of stock or schedule them by time and day.
+- Promotions: percentage, fixed amount and buy-one-get-one offers.
+- Administration: locations, opening hours, tax, staff roles and an activity log.
+- Reports: revenue by hour, top items, average order value and order volume.
+- Ask AI: answers questions about the business's own figures and about using the product (optional, see below).
 
-- **Counter POS Terminal**:
-  - Fast-paced cashier ordering interface.
-  - Instant order dispatch to the kitchen display system.
-  - Offline-resilient queueing and recovery.
-
-- **Kitchen Display System (KDS)**:
-  - Real-time visual order queue (New -> In Preparation -> Ready -> Completed).
-  - Audio and visual alerts for incoming high-priority orders.
-  - Color-coded timers and order ticket breakdown.
-
-- **Hardware & Device Pairing**:
-  - Secure device authorization via one-time link tokens and device pairing codes.
-  - Remote kiosk lock/unlock and status monitoring.
-
-- **Merchant Operations & Insights Dashboard**:
-  - **Menu Management**: Categories, products, modifiers, pricing, and dietary tags.
-  - **Inventory & Availability**: Quick toggle for 86'd (out-of-stock) items.
-  - **Promotions & Offers**: Percentage, fixed discount, and buy-one-get-one deals.
-  - **Store Administration**: Operating hours, tax configuration, staff permissions, and activity audits.
-  - **Business Analytics**: Hourly revenue trends, top-selling items, average ticket value, and order volumes.
-
----
-
-## Tech Stack
+## Tech stack
 
 | Layer | Technology |
-|---|---|
-| **Frontend** | [Next.js 16](https://nextjs.org/) (App Router), [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/), [Tailwind CSS v4](https://tailwindcss.com/), [Framer Motion](https://www.framer.com/motion/), [Lucide React](https://lucide.dev/) |
-| **Backend** | [FastAPI](https://fastapi.tiangolo.com/), Python 3.11+, [Pydantic v2](https://docs.pydantic.dev/), [Uvicorn](https://www.uvicorn.org/) |
-| **Database** | [PostgreSQL 14+](https://www.postgresql.org/) with robust schema, relational constraints, and indexes |
-| **Testing** | [Playwright](https://playwright.dev/) for end-to-end testing, [Pytest](https://docs.pytest.org/) for backend test suites |
-| **Integrations** | Optional Redis caching, Pexels media search, SMTP transactional emails |
+| --- | --- |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
+| Backend | FastAPI, Python 3.11, Pydantic 2, Psycopg 3 |
+| Database | PostgreSQL 16 (Supabase in production) |
+| Authentication | Supabase Auth with HTTP-only session cookies |
+| Optional services | Redis (shared rate limits and menu cache), SMTP, Pexels image search, Google Gemini |
+| Tests | Pytest for the API, Playwright for the web app |
 
----
-
-## Repository Structure
-
-The repository keeps the web app, API, and database migration history in separate top-level areas:
+## Repository layout
 
 ```text
-.
-├── .github/
-│   └── workflows/quality.yml   # CI quality checks
-├── backend/
-│   ├── knowledge/              # Curated assistant help content
-│   ├── migrations/             # Backend SQL migrations
-│   ├── routers/                # FastAPI route handlers
-│   ├── services/               # Business logic and integrations
-│   ├── tests/                  # Backend tests
-│   ├── config.py               # Application configuration
-│   ├── database.py             # Database connection and query helpers
-│   ├── main.py                 # FastAPI application entry point
-│   ├── postgres_schema.sql     # Local PostgreSQL schema
-│   ├── requirements.txt        # Backend dependencies
-│   ├── README.md               # Backend setup and API notes
-│   └── webhook_worker.py       # Queued webhook delivery worker
-├── docs/
-│   ├── AI_POLICY_DOCKER_PLAN.md # Product, AI, and deployment plan
-│   └── legal/                   # Privacy notice and terms drafts
-├── frontend/
-│   ├── public/                 # Static assets
-│   ├── scripts/                # Frontend quality checks
-│   ├── src/
-│   │   ├── app/                # App Router pages and route-specific components
-│   │   ├── components/         # Shared UI components
-│   │   ├── features/           # Domain-focused frontend modules
-│   │   ├── lib/                # Shared utilities and types
-│   │   └── services/           # API and authentication clients
-│   ├── tests/                  # Playwright end-to-end tests
-│   ├── package.json            # Frontend scripts and dependencies
-│   └── playwright.config.ts    # End-to-end test configuration
-├── supabase/migrations/        # Hosted Supabase schema migrations
-├── .env.example                # Local environment template
-├── compose.yaml                # Local development services
-├── pytest.ini                  # Backend test configuration
-└── README.md                   # Project setup and overview
+backend/              FastAPI application
+  routers/            HTTP routes
+  services/           Business logic and integrations
+  migrations/         SQL migrations for the backend schema
+  knowledge/          Product help guide used by Ask AI
+  tests/              Pytest suite
+  webhook_worker.py   Delivers queued integration webhooks
+frontend/             Next.js application
+  src/app/            Routes: dashboard, kiosk, order (QR), counter, kitchen, device, auth, setup
+  src/features/       Feature modules
+  src/components/     Shared components
+  tests/              Playwright tests
+supabase/migrations/  Migrations applied to the hosted Supabase project
+docs/                 Production runbook and legal drafts
+compose.yaml          Local stack: database, API, worker and frontend
 ```
 
-The Next.js routes live under `frontend/src/app/` (`admin`, `auth`, `counter`, `dashboard`, `device`, `kiosk`, `kitchen`, `setup`, and `test`). Backend SQL migrations are in `backend/migrations/`; Supabase migrations are tracked separately in `supabase/migrations/`.
+## Running locally
 
----
+### With containers
 
-## Getting Started
-
-### Prerequisites
-
-- **Node.js** 20+ and **npm** 10+
-- **Python** 3.11+
-- **PostgreSQL** 14+
-
-### Local development with Podman
-
-Install Podman and a Compose provider (`podman compose` is a wrapper around an installed `podman-compose` or `docker-compose` provider), then run from the repository root:
+Requires Podman (or Docker) with a Compose provider. From the repository root:
 
 ```bash
 podman compose up --build
 ```
 
-Open `http://localhost:3000`; the API is at `http://localhost:8000`. The first startup creates the local database schema and volumes for database data, uploads, and email previews. The API and frontend ports are bound to localhost. A separate webhook worker delivers queued integration events. Stop with `Ctrl+C` or `podman compose down`; both keep demo data. Do not add `-v` unless you intentionally want to delete the local database and uploaded files.
+The app opens at <http://localhost:3000> and the API at <http://localhost:8000>. The first start creates the database
+schema. Data is kept in named volumes; `podman compose down -v` deletes it.
 
-The Compose stack uses local Postgres and Supabase Auth. To enable sign-in and authenticated admin flows, put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in a repository-root `.env` file before starting Compose. Without them, the app starts but authentication endpoints return `503`.
+Sign-in uses Supabase Auth. Put `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in a `.env` file at the repository root
+before starting; without them the app runs but sign-in returns `503`. The Compose credentials are for local use only.
 
-> **Local demo only:** the Compose credentials are documented development defaults. Change them and review the security settings before any deployment with real data.
+### Without containers
 
-Useful commands:
-
-```bash
-podman compose ps
-podman compose logs -f api webhook-worker
-podman compose down
-```
-
-`podman compose` delegates Compose parsing to an external provider; see the [Podman Compose documentation](https://docs.podman.io/en/latest/markdown/podman-compose.1.html) if no provider is installed or a command is unsupported.
-
-### Product and legal documents
-
-- [PlaceURorder product help policy](backend/knowledge/placeurorder-help-policy.md) — source text for dashboard Ask AI retrieval and grounded answers.
-- [Terms and Conditions review draft](docs/legal/TERMS_AND_CONDITIONS.md) and [Privacy Notice review draft](docs/legal/PRIVACY_POLICY.md) — not effective or ready for customer acceptance until the marked legal and operational details are completed and reviewed.
-
-Ask AI handles approved live business lookups in MenuTap and retrieves relevant help-guide passages. The Menu Growth Coach compares paid completed orders and item quantities across two rolling 28-day periods; it is read-only and excludes customer-level details. When `GEMINI_API_KEY` is configured, help-style questions may be sent to Google's embedding API to find matching guide passages, then the question and selected passages may be sent to Gemini for answer drafting. Growth Coach questions, limited aggregate sales/item metrics, and retrieved passages may also be sent for grounded recommendation selection; the model has no SQL or app tools. Without Gemini, the coach returns deterministic recommendations. Keep the key server-side in the ignored root `.env`, and review the privacy draft and Google's current data-use terms before using Gemini with real merchant data.
-
----
-
-### 1. Database Setup
-
-Create a PostgreSQL database for the application:
+Requires Node.js 22, Python 3.11, and PostgreSQL 16 with the `pgvector` extension installed.
 
 ```bash
-# Using psql
-psql -U postgres -c "CREATE DATABASE universal_kiosk_app;"
+# Database
+createdb placeurorder
+psql -d placeurorder -f backend/postgres_schema.sql
 
-# Apply the database schema
-psql -U postgres -d universal_kiosk_app -f backend/postgres_schema.sql
-```
-
----
-
-### 2. Backend Setup
-
-1. Navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-
-2. Create a virtual environment and activate it:
-   ```bash
-   python -m venv venv
-   # On Windows:
-   venv\Scripts\activate
-   # On macOS/Linux:
-   source venv/bin/activate
-   ```
-
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Configure environment variables:
-   ```bash
-   cp .env.example .env
-   ```
-   Set `DATABASE_URL`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` for the Supabase project, plus `JWT_SECRET` and any payment provider credentials. Copy the database connection string from Supabase Dashboard → Connect; keep its password private.
-
-5. Start the FastAPI development server:
-   ```bash
-   uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-   ```
-   API interactive documentation will be available at http://localhost:8000/docs.
-
----
-
-### 3. Frontend Setup
-
-1. Navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Configure environment variables:
-   ```bash
-   cp .env.example .env.local
-   ```
-
-4. Start the Next.js development server:
-   ```bash
-   npm run dev
-   ```
-   Open http://localhost:3000 to access the application.
-
----
-
-## Testing & Quality Assurance
-
-### Frontend Typecheck & Linting
-```bash
-cd frontend
-npm run typecheck
-npm run lint
-```
-
-### End-to-End Tests (Playwright)
-```bash
-cd frontend
-npx playwright test
-```
-
-### Backend Unit Tests
-```bash
+# API (http://localhost:8000, API docs at /docs)
 cd backend
-pytest
+python -m venv venv
+venv/bin/pip install -r requirements-dev.txt     # Windows: venv\Scripts\pip
+cp .env.example .env                              # then fill in the values
+venv/bin/uvicorn main:app --reload
+
+# Web app (http://localhost:3000), in a second terminal
+cd frontend
+npm ci
+cp .env.example .env.local
+npm run dev
 ```
 
-### Live order and payment integration test
-Use a dedicated disposable PostgreSQL database, never a production `DATABASE_URL`. From `backend` in PowerShell, run:
+See [backend/README.md](backend/README.md) for every backend setting.
 
-```powershell
-$env:RUN_LIVE_DB_TESTS = "1"
-python -m pytest tests/test_live_kiosk_workflow.py -q
-Remove-Item Env:RUN_LIVE_DB_TESTS
+## Tests and checks
+
+```bash
+cd backend && pytest                       # API tests
+cd frontend && npm run typecheck && npm run lint && npm run build
+cd frontend && npx playwright test         # end-to-end tests, needs the API running
 ```
 
-The test exercises the real order transaction and Stripe request/webhook handlers against PostgreSQL while simulating Stripe's HTTP responses; it does not contact Stripe or charge a card.
+`backend/tests/test_live_kiosk_workflow.py` runs a full order and Stripe payment against a real database. It is skipped
+unless `RUN_LIVE_DB_TESTS=1` is set. Point it only at a disposable database. Stripe responses are simulated, so no card
+is charged.
 
----
+Every push and pull request to `main` runs the backend tests, the frontend type check, lint, style checks and a
+production build in GitHub Actions.
 
-## Security & Best Practices
+## Deployment
 
-- **Authentication**: Uses secure, httpOnly session cookies for browser dashboard sessions with JWT fallback for API clients.
-- **Role-Based Access Control**: Strict permissions for Owner, Manager, Cashier, and Kitchen Staff.
-- **Credential Protection**: Environment files (.env, .env.local) are strictly excluded via .gitignore.
-- **Input Sanitization**: All inputs validated via Pydantic models and parameterized SQL queries to prevent SQL injection.
+[docs/PRODUCTION.md](docs/PRODUCTION.md) lists the required production settings, the database migrations to apply and
+the findings of the security review. The API refuses to start in production when a required setting is missing or
+unsafe.
 
----
+## Ask AI and data sharing
+
+Ask AI is optional and is enabled by setting `GEMINI_API_KEY` on the API. Questions about the business's own figures are
+answered by the API from its database. Product-help questions and the Menu Growth Coach send the question, matching
+passages from the help guide and, for the coach, aggregated sales figures to Google Gemini. Customer details and
+individual orders are never sent. Without a key, Ask AI uses keyword search over the help guide and the coach returns
+rule-based suggestions. Review Google's data-use terms before enabling it with real merchant data.
+
+## Legal
+
+The [Terms and Conditions](docs/legal/TERMS_AND_CONDITIONS.md) and [Privacy Notice](docs/legal/PRIVACY_POLICY.md) are
+drafts. They are not in effect until the marked details are completed and reviewed by a lawyer.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+[MIT](LICENSE)

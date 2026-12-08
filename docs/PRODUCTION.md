@@ -81,9 +81,15 @@ and size.
   the owner's test session and are not fingerprinted.
 - **Legacy hardware routes** (`LEGACY_DEVICE_TOKEN_ROUTES`) remain available only if you enable them.
 
-## 6. Verification
+## 6. Background jobs
 
-- Backend: `pytest` (336 passed, 3 live-database tests skipped unless `RUN_LIVE_DB_TESTS=1`).
-- Frontend: `tsc --noEmit`, `eslint`, the style and typography checks, and the Playwright suite.
-- Known external blocker: the Supabase project was unreachable from the development machine during the review, so
-  the three sign-up specs could not pass there. They depend on Supabase, not on this code.
+- Run `python webhook_worker.py` as a long-lived process with the same environment as the API. Serverless hosts
+  cannot run it; use a container or VM.
+- Call `POST /api/maintenance/payments/expire-pending` every 5 minutes from a scheduler, with the
+  `X-Maintenance-Secret` header set to `PAYMENT_EXPIRY_CRON_SECRET`.
+
+## 7. Verification before each release
+
+- Backend: `pytest`. Run the live-database tests (`RUN_LIVE_DB_TESTS=1`) against a disposable database.
+- Frontend: `npm run typecheck`, `npm run lint`, `npm run check:styles`, `npm run check:typography`, `npm run build`
+  and the Playwright suite. The sign-up tests need a reachable Supabase project.
