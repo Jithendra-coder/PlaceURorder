@@ -13,26 +13,26 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@astryxdesign/core": "^0.7.13",
-    "@astryxdesign/theme-neutral": "^0.7.13",
-    "@stylexjs/stylex": "^0.19.1",
+    "@astryxdesign/core": "^0.7.19",
+    "@astryxdesign/theme-neutral": "^0.7.19",
+    "@stylexjs/stylex": "^0.19.2",
     "framer-motion": "^12.40.0",
-    "lucide-react": "^1.7.0",
-    "next": "^16.4.6",
+    "lucide-react": "^1.88.0",
+    "next": "^16.5.0",
     "qrcode": "1.5.4",
-    "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "^0.7.13",
-    "@playwright/test": "^1.62.0",
-    "@tailwindcss/postcss": "^4.3.3",
+    "@astryxdesign/cli": "^0.7.19",
+    "@playwright/test": "^1.65.2",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20",
-    "@types/qrcode": "1.5.5",
+    "@types/qrcode": "1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.3.0",
+    "eslint-config-next": "^16.5.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^5"
   }
