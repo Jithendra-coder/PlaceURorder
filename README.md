@@ -78,8 +78,8 @@ The repository keeps the web app, API, and database migration history in separat
 │   ├── README.md               # Backend setup and API notes
 │   └── webhook_worker.py       # Queued webhook delivery worker
 ├── docs/
-│   ├── AI_POLICY_DOCKER_PLAN.md # Product, AI, and deployment plan
-│   └── legal/                   # Privacy notice and terms drafts
+│   ├── PRODUCTION.md           # Deploy checklist and security review
+│   └── legal/                  # Privacy notice and terms drafts
 ├── frontend/
 │   ├── public/                 # Static assets
 │   ├── scripts/                # Frontend quality checks
