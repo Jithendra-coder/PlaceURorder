@@ -16,7 +16,7 @@
     "@astryxdesign/core": "^0.7.13",
     "@astryxdesign/theme-neutral": "^0.7.13",
     "@stylexjs/stylex": "^0.19.1",
-    "framer-motion": "^12.40.0",
+    "framer-motion": "^15.0.1",
     "lucide-react": "^1.7.0",
     "next": "^16.4.6",
     "qrcode": "1.5.4",
