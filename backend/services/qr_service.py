@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from io import BytesIO
 from urllib.parse import quote
@@ -17,6 +18,37 @@ from services import business_service, cache_service, order_service, setup_servi
 
 DESTINATIONS = {"main_menu", "category", "item", "deal", "table", "takeaway"}
 QR_UPDATE_COLUMNS = {"name", "active", "expires_at", "tracking_metadata", "updated_by"}
+SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _parse_utc_datetime(value: datetime | str | None) -> datetime | None:
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    else:
+        try:
+            parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _is_expired(value: datetime | str | None, now: datetime | None = None) -> bool:
+    if not value:
+        return False
+    parsed = _parse_utc_datetime(value)
+    if parsed is None:
+        return True
+    current = now.astimezone(timezone.utc) if now else datetime.now(timezone.utc)
+    return parsed <= current
+
+
+def _safe_download_filename(name: str | None, ext: str) -> str:
+    stem = SAFE_FILENAME_RE.sub("-", str(name or "").strip()).strip(".-")[:80] or "qr-code"
+    return f"{stem}.{ext}"
 
 
 def _business(client: DbClient, business_id: UUID, user_id: UUID) -> dict:
@@ -68,10 +100,10 @@ def render_qr(client: DbClient, qr_id: UUID, user_id: UUID, fmt: str) -> tuple[b
     row = client.fetch_one("select * from kiosk_qr_codes where id = %(id)s", {"id": str(qr_id)})
     if not row: raise HTTPException(status_code=404, detail="QR code not found.")
     business = _business(client, UUID(row["business_id"]), user_id)
-    if not row["active"] or row.get("expires_at") and row["expires_at"] < datetime.now(timezone.utc).isoformat(): raise HTTPException(status_code=409, detail="This QR destination is inactive or expired.")
+    if not row.get("active") or _is_expired(row.get("expires_at")): raise HTTPException(status_code=409, detail="This QR destination is inactive or expired.")
     url = destination_url(business, row)
-    if fmt == "svg": return svg(url), "image/svg+xml", f"{row['name']}.svg"
-    if fmt == "png": return png(url), "image/png", f"{row['name']}.png"
+    if fmt == "svg": return svg(url), "image/svg+xml", _safe_download_filename(row.get("name"), "svg")
+    if fmt == "png": return png(url), "image/png", _safe_download_filename(row.get("name"), "png")
     raise HTTPException(status_code=400, detail="Format must be png or svg.")
 
 
@@ -140,6 +172,7 @@ def _validate_destination(client: DbClient, business: dict, payload: QrCodeCreat
         raise HTTPException(status_code=422, detail="The QR location is outside this business.")
     if payload.destination_type == "table" and not payload.table_token: raise HTTPException(status_code=422, detail="A table QR code needs a table token.")
     if payload.destination_type in {"main_menu", "takeaway", "table"}: return
+    if not payload.destination_id: raise HTTPException(status_code=422, detail=f"A {payload.destination_type} QR code requires a target selection.")
     table = {"category": "categories", "item": "products", "deal": "kiosk_promotions"}[payload.destination_type]
     row = client.fetch_one(f"select * from {table} where id = %(id)s and business_id = %(business_id)s", {"id": str(payload.destination_id), "business_id": business["id"]})
     if not row or row.get("is_active") is False or row.get("status") in {"expired", "paused"}: raise HTTPException(status_code=409, detail="The selected destination is archived, inactive, or outside this business.")
