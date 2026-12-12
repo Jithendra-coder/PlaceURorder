@@ -9,6 +9,7 @@ from services.order_service import ACTIVE_STATUSES
 
 
 FAILED_PAYMENT_STATUSES = {"failed", "cancelled", "expired"}
+TEST_ORDER_SOURCES = {"test", "preview", "sandbox", "preview_sandbox"}
 ANALYTICS_ORDER_COLUMNS = (
     "id", "status", "payment_status", "source", "placed_at", "subtotal",
     "discount_amount", "total_amount", "order_type", "payment_method",
@@ -66,7 +67,11 @@ def dashboard_stats(
     )
     if location_id: order_query = order_query.eq("location_id", str(location_id))
     orders_response = order_query.execute()
-    orders = [{**row, "_placed_at": _parse_dt(row.get("placed_at"))} for row in (orders_response.data or [])]
+    orders = [
+        {**row, "_placed_at": _parse_dt(row.get("placed_at"))}
+        for row in (orders_response.data or [])
+        if _is_production_order(row)
+    ]
     completed_orders = [order for order in orders if _is_completed_order(order)]
     period_gross_sales = sum(float(order.get("subtotal") or 0) for order in completed_orders)
     period_discounts = sum(float(order.get("discount_amount") or 0) for order in completed_orders)
@@ -210,13 +215,16 @@ def dashboard_stats(
     }
 
 
+def _is_production_order(order: dict) -> bool:
+    source = str(order.get("source") or "").strip().lower()
+    return not order.get("is_test") and source not in TEST_ORDER_SOURCES
+
+
 def _is_completed_order(order: dict) -> bool:
-    source = str(order.get("source") or "").lower()
     payment_status = str(order.get("payment_status") or "").lower()
     return (
         order.get("status") == OrderStatus.COMPLETED.value
-        and not order.get("is_test")
-        and source not in {"test", "preview", "sandbox"}
+        and _is_production_order(order)
         and payment_status not in FAILED_PAYMENT_STATUSES | {"unpaid", "pending", "pay_at_counter_pending"}
     )
 

@@ -49,6 +49,9 @@ class FakeQuery:
         self.filters.append(("in", column, list(values)))
         return self
 
+    def order(self, column, desc=False):
+        return self
+
     def execute(self):
         rows = list(self.client.rows[self.name])
         for operator, column, value in self.filters:
@@ -206,3 +209,44 @@ def test_a_location_without_orders_does_not_make_an_established_business_look_ne
 
     assert result["completed_order_count"] == 0
     assert result["mode"] == "active"
+
+
+def test_dashboard_and_insights_exclude_test_and_sandbox_orders(monkeypatch):
+    from services import insights_service
+
+    business_id = uuid4()
+    prod_id = str(uuid4())
+    test_id = str(uuid4())
+    preview_id = str(uuid4())
+    client = FakeClient(
+        [
+            {**order(prod_id, str(business_id), "2026-07-11T10:00:00+00:00", 25), "subtotal": 25, "payment_status": "paid", "source": "kiosk"},
+            {**order(test_id, str(business_id), "2026-07-11T11:00:00+00:00", 100, status="cancelled"), "payment_status": "refunded", "source": "preview_sandbox"},
+            {**order(preview_id, str(business_id), "2026-07-11T11:30:00+00:00", 50, status="pending"), "payment_status": "paid", "source": "test"},
+        ],
+        [
+            item(prod_id, str(business_id), "Latte", 1, 25),
+            item(test_id, str(business_id), "Sandbox Latte", 5, 100),
+        ],
+    )
+    client.rows["categories"] = []
+    client.rows["products"] = []
+
+    monkeypatch.setattr(analytics_service, "datetime", FixedDateTime)
+    stats = analytics_service.dashboard_stats(client, business_id)
+    assert stats["active_orders"] == 0
+    assert stats["period_refunds"] == 0
+    assert stats["period_cancellations"] == 0
+    assert stats["order_funnel"]["started"] == 1
+    assert stats["completed_orders"] == 1
+
+    insights = insights_service.compute_comprehensive_insights(
+        client,
+        business_id,
+        start=datetime(2026, 7, 11, 0, tzinfo=timezone.utc),
+        end=datetime(2026, 7, 11, 23, tzinfo=timezone.utc),
+        comparison="none",
+    )
+    assert insights["completed_count"] == 1
+    assert [entry["id"] for entry in insights["recent_orders"]] == [prod_id]
+

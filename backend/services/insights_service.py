@@ -10,6 +10,7 @@ from services.analytics_service import (
     FAILED_PAYMENT_STATUSES,
     _aware,
     _is_completed_order,
+    _is_production_order,
     _parse_dt,
     dashboard_stats,
 )
@@ -50,7 +51,7 @@ def compute_comprehensive_insights(
     order_query = (
         client.table("orders")
         .select(
-            "id, order_number, public_token, status, payment_status, total_amount, order_type, payment_method, location_id, placed_at"
+            "id, order_number, public_token, status, payment_status, source, total_amount, order_type, payment_method, location_id, placed_at"
         )
         .eq("business_id", str(business_id))
         .gte("placed_at", period_start.isoformat())
@@ -60,7 +61,9 @@ def compute_comprehensive_insights(
     if location_id:
         order_query = order_query.eq("location_id", str(location_id))
 
-    orders_data = order_query.execute().data or []
+    orders_data = [
+        row for row in (order_query.execute().data or []) if _is_production_order(row)
+    ]
     for o in orders_data:
         o["_placed_at"] = _parse_dt(o.get("placed_at"))
 
