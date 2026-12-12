@@ -148,16 +148,22 @@ def _normalize_customizations(product: dict, customizations: list[dict], catalog
     groups = product_catalog["groups"]
     options = product_catalog["options"]
     selected_by_group: dict[str, int] = defaultdict(int)
+    seen_options: set[str] = set()
     normalized: list[dict] = []
     total_delta = Decimal("0")
 
     for entry in customizations or []:
+        if not isinstance(entry, dict):
+            raise HTTPException(status_code=422, detail=f"Invalid add-on payload for {product['name']}.")
         option_id = str(entry.get("option_id") or "")
         if not option_id:
             continue
         option = options.get(option_id)
         if not option:
             raise HTTPException(status_code=409, detail=f"Invalid add-on selected for {product['name']}.")
+        if option_id in seen_options:
+            raise HTTPException(status_code=409, detail=f"{option['name']} cannot be selected more than once.")
+        seen_options.add(option_id)
         if not option.get("is_available"):
             raise HTTPException(status_code=409, detail=f"{option['name']} is unavailable.")
         group_id = option["group_id"]
