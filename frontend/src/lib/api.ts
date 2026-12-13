@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { devUserIdHeader } from "@/lib/dev-demo";
+import { formatCurrency } from "@/lib/formatters";
 import { onboardingPreviewActive } from "@/lib/onboarding-preview";
 import type {
   AuthSession,
@@ -981,5 +982,3 @@ export function assetUrl(path?: string | null) {
   if (path.startsWith("uploads/")) return `${apiRoot}/${path}`;
   return `${apiRoot}/uploads/${path.replace(/^\/+/, "")}`;
 }
-
-import { formatCurrency } from "@/lib/formatters";

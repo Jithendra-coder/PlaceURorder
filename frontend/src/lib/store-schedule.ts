@@ -126,16 +126,24 @@ function normalizeSlots(slots: StoreTimeSlot[] | undefined, opening: string, clo
 }
 
 function zonedClock(now: Date, timezone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    weekday: "short",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
+  const buildParts = (timeZone: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      weekday: "short",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(now);
+
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = buildParts(timezone.trim() || "UTC");
+  } catch {
+    parts = buildParts("UTC");
+  }
   const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
   return {
     day: DAY_INDEX[value("weekday")] ?? "monday",
