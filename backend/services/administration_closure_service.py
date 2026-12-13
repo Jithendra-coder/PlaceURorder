@@ -19,17 +19,79 @@ PAYMENT_METHODS = {"card", "upi", "wallet", "cash", "pay_at_counter"}
 PERMISSIONS = {"home.read", "insights.read", "operations.read", "kiosk.manage", "administration.manage", "payments.manage", "team.manage", "security.manage"}
 
 
-def _seal_secret(secret: str) -> str:
+def _seal_keys() -> tuple[bytes, bytes]:
     from config import get_settings
-    key = hashlib.sha256(get_settings().jwt_secret.encode()).digest()
-    return base64.urlsafe_b64encode(bytes(value ^ key[index % len(key)] for index, value in enumerate(secret.encode()))).decode()
+
+    root = get_settings().jwt_secret.encode()
+    enc_key = hmac.new(root, b"webhook-secret:enc:v2", hashlib.sha256).digest()
+    mac_key = hmac.new(root, b"webhook-secret:mac:v2", hashlib.sha256).digest()
+    return enc_key, mac_key
+
+
+def _keystream(enc_key: bytes, nonce: bytes, length: int) -> bytes:
+    blocks = []
+    counter = 0
+    while sum(len(block) for block in blocks) < length:
+        blocks.append(hmac.new(enc_key, nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest())
+        counter += 1
+    return b"".join(blocks)[:length]
+
+
+def _seal_secret(secret: str) -> str:
+    enc_key, mac_key = _seal_keys()
+    nonce = secrets.token_bytes(16)
+    plaintext = secret.encode()
+    stream = _keystream(enc_key, nonce, len(plaintext))
+    ciphertext = bytes(value ^ mask for value, mask in zip(plaintext, stream))
+    mac = hmac.new(mac_key, b"v2:" + nonce + ciphertext, hashlib.sha256).hexdigest()
+    return (
+        f"v2:{base64.urlsafe_b64encode(nonce).decode()}:"
+        f"{base64.urlsafe_b64encode(ciphertext).decode()}:{mac}"
+    )
 
 
 def unseal_webhook_secret(ciphertext: str) -> str:
+    if ciphertext.startswith("v2:"):
+        parts = ciphertext.split(":", 3)
+        if len(parts) != 4:
+            raise ValueError("Invalid sealed webhook secret format.")
+        _version, nonce_b64, body_b64, tag = parts
+        enc_key, mac_key = _seal_keys()
+        nonce = base64.urlsafe_b64decode(nonce_b64.encode())
+        raw = base64.urlsafe_b64decode(body_b64.encode())
+        expected = hmac.new(mac_key, b"v2:" + nonce + raw, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, tag):
+            raise ValueError("Webhook secret integrity check failed.")
+        stream = _keystream(enc_key, nonce, len(raw))
+        return bytes(value ^ mask for value, mask in zip(raw, stream)).decode()
+
     from config import get_settings
+
     key = hashlib.sha256(get_settings().jwt_secret.encode()).digest()
     raw = base64.urlsafe_b64decode(ciphertext.encode())
     return bytes(value ^ key[index % len(key)] for index, value in enumerate(raw)).decode()
+
+
+def _validate_business_locations(
+    client: DbClient,
+    business_id: UUID | str,
+    location_ids: list[UUID] | list[str],
+    *,
+    error_message: str,
+) -> list[str]:
+    unique_ids = list(dict.fromkeys(str(value) for value in (location_ids or [])))
+    if not unique_ids:
+        return []
+    valid_locations = {
+        str(row["id"])
+        for row in client.fetch_all(
+            "select id from business_locations where business_id=%(business_id)s and id = any(%(ids)s)",
+            {"business_id": str(business_id), "ids": unique_ids},
+        )
+    }
+    if len(valid_locations) != len(unique_ids):
+        raise HTTPException(status_code=422, detail=error_message)
+    return unique_ids
 
 
 def _admin(client: DbClient, business_id: UUID, user_id: UUID) -> None:
@@ -69,14 +131,18 @@ def invitations(client: DbClient, business_id: UUID, user_id: UUID) -> list[dict
 def create_invitation(client: DbClient, business_id: UUID, user_id: UUID, email: str, role: str, location_ids: list[UUID], expires_in_days: int) -> dict:
     _admin(client, business_id, user_id)
     if role == "owner": raise HTTPException(status_code=403, detail="Owner invitations require an explicit ownership workflow.")
-    valid_locations = {str(row["id"]) for row in client.fetch_all("select id from business_locations where business_id=%(business_id)s and id = any(%(ids)s)", {"business_id": str(business_id), "ids": [str(value) for value in location_ids]})} if location_ids else set()
-    if len(valid_locations) != len(location_ids): raise HTTPException(status_code=422, detail="Invitation includes a location outside this business.")
+    unique_location_ids = _validate_business_locations(
+        client,
+        business_id,
+        location_ids,
+        error_message="Invitation includes a location outside this business.",
+    )
     policy = client.execute_one("select invitation_expiry_days from business_security_policies where business_id=%(business_id)s", {"business_id": str(business_id)})
     if policy and expires_in_days == 7: expires_in_days = int(policy["invitation_expiry_days"])
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     expires_at = datetime.now(timezone.utc) + timedelta(days=expires_in_days)
-    row = client.execute_one("""insert into business_invitations (business_id,email,role,location_ids,token_hash,expires_at,created_by) values (%(business_id)s,%(email)s,%(role)s,%(locations)s,%(token_hash)s,%(expires_at)s,%(user_id)s) returning id,email,role,location_ids,expires_at,status,created_at""", {"business_id": str(business_id), "email": email.strip().lower(), "role": role, "locations": Jsonb([str(x) for x in location_ids]), "token_hash": token_hash, "expires_at": expires_at, "user_id": str(user_id)})
+    row = client.execute_one("""insert into business_invitations (business_id,email,role,location_ids,token_hash,expires_at,created_by) values (%(business_id)s,%(email)s,%(role)s,%(locations)s,%(token_hash)s,%(expires_at)s,%(user_id)s) returning id,email,role,location_ids,expires_at,status,created_at""", {"business_id": str(business_id), "email": email.strip().lower(), "role": role, "locations": Jsonb(unique_location_ids), "token_hash": token_hash, "expires_at": expires_at, "user_id": str(user_id)})
     _audit(client, business_id, user_id, "invitation_created", "business_invitation", row["id"], {"role": role})
     from config import get_settings
     from services import mail_service
@@ -123,8 +189,18 @@ def accept_invitation(client: DbClient, user_id: UUID, payload: InvitationAccept
     if user["email"].lower() != invitation["email"].lower(): raise HTTPException(status_code=403, detail="Invitation recipient does not match the signed-in account.")
     if invitation["role"] == "owner": raise HTTPException(status_code=403, detail="Owner invitations require an explicit ownership workflow.")
     staff = client.execute_one("insert into business_staff (business_id,user_id,role) values (%(business_id)s,%(user_id)s,%(role)s) on conflict (business_id,user_id) do update set role=excluded.role returning id", {"business_id": invitation["business_id"], "user_id": str(user_id), "role": invitation["role"]})
-    for location_id in invitation.get("location_ids") or []:
-        client.execute_command("insert into business_staff_location_access (business_staff_id,location_id) values (%(staff_id)s,%(location_id)s) on conflict do nothing", {"staff_id": staff["id"], "location_id": location_id})
+    invited_locations = list(dict.fromkeys(str(value) for value in (invitation.get("location_ids") or [])))
+    if invited_locations:
+        active_locations = {
+            str(item["id"])
+            for item in client.fetch_all(
+                "select id from business_locations where business_id=%(business_id)s and id = any(%(ids)s)",
+                {"business_id": str(invitation["business_id"]), "ids": invited_locations},
+            )
+        }
+        for location_id in invited_locations:
+            if location_id in active_locations:
+                client.execute_command("insert into business_staff_location_access (business_staff_id,location_id) values (%(staff_id)s,%(location_id)s) on conflict do nothing", {"staff_id": staff["id"], "location_id": location_id})
     row = client.execute_one("update business_invitations set status='accepted',accepted_at=now() where id=%(id)s and status='pending' returning id,status,accepted_at", {"id": invitation["id"]})
     _audit(client, UUID(str(invitation["business_id"])), user_id, "invitation_accepted", "business_invitation", invitation["id"], {})
     return row
@@ -150,12 +226,16 @@ def assign_custom_role(client: DbClient, business_id: UUID, user_id: UUID, staff
     staff = client.execute_one("select id,role from business_staff where id=%(id)s and business_id=%(business_id)s", {"id": str(staff_id), "business_id": str(business_id)})
     if not role or not staff: raise HTTPException(status_code=404, detail="Role or member not found.")
     if staff["role"] == "owner": raise HTTPException(status_code=409, detail="The owner role is protected.")
-    valid_locations = {str(row["id"]) for row in client.fetch_all("select id from business_locations where business_id=%(business_id)s and id = any(%(ids)s)", {"business_id": str(business_id), "ids": [str(value) for value in payload.location_ids]})} if payload.location_ids else set()
-    if len(valid_locations) != len(payload.location_ids): raise HTTPException(status_code=422, detail="Role access includes a location outside this business.")
+    unique_location_ids = _validate_business_locations(
+        client,
+        business_id,
+        payload.location_ids,
+        error_message="Role access includes a location outside this business.",
+    )
     row = client.execute_one("update business_staff set custom_role_id=%(role_id)s where id=%(staff_id)s and business_id=%(business_id)s returning id,custom_role_id", {"role_id": str(payload.custom_role_id), "staff_id": str(staff_id), "business_id": str(business_id)})
     client.execute_command("delete from business_staff_location_access where business_staff_id=%(staff_id)s", {"staff_id": str(staff_id)})
-    for location_id in payload.location_ids: client.execute_command("insert into business_staff_location_access (business_staff_id,location_id) values (%(staff_id)s,%(location_id)s) on conflict do nothing", {"staff_id": str(staff_id), "location_id": str(location_id)})
-    _audit(client, business_id, user_id, "custom_role_assigned", "business_staff", staff_id, {"custom_role_id": str(payload.custom_role_id), "location_ids": [str(x) for x in payload.location_ids]})
+    for location_id in unique_location_ids: client.execute_command("insert into business_staff_location_access (business_staff_id,location_id) values (%(staff_id)s,%(location_id)s) on conflict do nothing", {"staff_id": str(staff_id), "location_id": location_id})
+    _audit(client, business_id, user_id, "custom_role_assigned", "business_staff", staff_id, {"custom_role_id": str(payload.custom_role_id), "location_ids": unique_location_ids})
     return row
 
 
